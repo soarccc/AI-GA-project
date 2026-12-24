@@ -212,7 +212,7 @@ def pox_crossover(parent1, parent2, patients):
     child2 = make_pox_child(parent2, parent1, S)
     return child1, child2
 
-def make_pox_child(keep_parent, fill_parent, S):
+def make_pox_child(keep_parent, fill_parent, S):    #Helper Function
     """S genes stay where they are in keep_parent; the gaps get the other genes in fill_parent's order."""
     # genes from fill_parent that are NOT in S, in their order
     fillers = []
@@ -261,7 +261,7 @@ def insert_mutation(chromosome):
 # =============================================================================
 # SECTION 5 - PARTNER B: GA loop
 # =============================================================================
-def run_ga(instance, seed):
+def run_ga(instance, seed):     # The GA loop algorithm
     """
     random.seed(seed)    <- once, at the start, so the same seed gives the same run
     population = POP_SIZE random chromosomes
@@ -276,19 +276,125 @@ def run_ga(instance, seed):
             add the children
     Return best_chromosome, best_makespan, best_history, average_history
     """
-    
+    random.seed(seed)
+    patients = list(instance.keys())
 
+    # 1. initial population: POP_SIZE random (always valid) chromosomes
+    population = []
+    for i in range(POP_SIZE):
+        population.append(random_chromosome(instance))
+
+    best_chromosome = None
+    best_makespan = None
+    best_history = []          # best makespan of each generation (for the plot)
+    average_history = []       # average makespan of each generation (for the plot)
+
+    for generation in range(GENERATIONS):
+        scores = []
+
+        # 2. evaluate every chromosome
+        for chromosome in population:
+            scores.append(fitness(chromosome, instance))
+
+        # 3. remember the best chromosome ever seen
+        for i in range(len(population)):
+            if best_makespan is None or scores[i] < best_makespan:
+                best_makespan = scores[i]
+                best_chromosome = population[i].copy()
+            
+        # 4. record this generation
+        best_history.append(min(scores))
+        average_history.append(sum(scores) / len(scores))
+
+        # 5. elitism: rank chromosomes by score, copy the ELITE best unchanged
+        ranked = []
+        for i in range(len(population)):
+            ranked.append((scores[i],i))    # (Makespan, index)
+        ranked.sort()                       # sorts by makespan, smallest first
+
+        new_population = []
+        for _, i in ranked[:ELITE]:
+            new_population.append(population[i].copy())
+
+        # 6. fill the rest with children
+        while len(new_population) < POP_SIZE:
+            parent1 = tournament_select(population, scores, TOURNAMENT_K)
+            parent2 = tournament_select(population, scores, TOURNAMENT_K)
+
+
+            if random.random() < CROSSOVER_RATE:
+                child1, child2 = pox_crossover(parent1, parent2, patients)
+            else:
+                child1, child2 = parent1, parent2  # tournament_select already returns copies
+
+            if random.random() < MUTATION_RATE:
+                child1 = mutate(child1)
+            if random.random() < MUTATION_RATE:
+                child2 = mutate(child2)
+
+            new_population.append(child1)
+            if len(new_population) < POP_SIZE:     # don't go over POP_SIZE
+                new_population.append(child2)
+
+        population = new_population
+
+    return best_chromosome, best_makespan, best_history, average_history
+
+
+def mutate(chromosome):
+    """Apply the mutation chosen in MUTATION_TYPE ("swap" or "insert")."""
+    if MUTATION_TYPE == "swap":
+        return swap_mutation(chromosome)
+    else:
+        return insert_mutation(chromosome)
+    
 
 # =============================================================================
 # SECTION 6 - PARTNER B: experiments
 # =============================================================================
 def run_five_seeds(instance, seeds):
     """Run the GA once per seed. Print each makespan, then best, mean, LB and gap %."""
-    
+    lb = lower_bound(instance)
+    makespans = []
+    best_result = None
+    print("Seed    Makespan")
+    for seed in seeds:
+        result = run_ga(instance, seed)
+        makespan.append(result[1])
+        print(seed, "    ", result[1])
+
+        if best_result is None or result[1] < best_result[1]:
+            best_result = result                   # keep the best run, for the Gantt chart
+
+    best = min(makespans)
+    mean = sum(makespans) / len(makespans)
+    gap = (best - lb) / lb * 100
+
+    print("Best makespan:", best)
+    print("Mean makespan:", round(mean, 1))
+    print("Lower bound:  ", lb)
+    print("Gap to LB:    ", round(gap, 1), "%")
+
+    return best_result
 
 
 def plot_convergence(best_history, average_history, lb, title, filename):
     """Best and average makespan per generation, dashed line at LB. Save to filename."""
+    generations = range(1, len(best_history) + 1)
+
+    plt.figure(figsize=(8, 5))
+    plt.plot(generations, best_history, label="Best makespan")
+    plt.plot(generations, average_history, label="Average makespan")
+    plt.axhline(lb, linestyle="--", color="gray", label="Lower bound (" + str(lb) + ")")
+
+    plt.xlabel("Generation")
+    plt.ylabel("Makespan (minutes)")
+    plt.title(title)
+    plt.legend()
+    plt.grid(True)
+    plt.savefig(filename)
+    plt.close()
+    print("Saved", filename)
 
 
 # =============================================================================
@@ -343,6 +449,4 @@ def main():
         3. self-test         -> self_test()
     """
     
-
-
 main()
