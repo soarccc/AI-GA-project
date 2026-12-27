@@ -1,0 +1,17 @@
+{
+  "P1": [["Triage", 5], ["Registration", 4], ["Lab", 16], ["Physician", 20], ["Discharge", 5]],
+  "P2": [["Triage", 5], ["Registration", 5], ["Physician", 13], ["Discharge", 3]],
+  "P3": [["Triage", 5], ["Registration", 5], ["Physician", 11], ["Lab", 8], ["Physician", 5], ["Observation", 26]],
+  "P4": [["Triage", 6], ["Registration", 4], ["Physician", 14], ["Xray", 13], ["Lab", 10], ["Physician", 8], ["Discharge", 3]],
+  "P5": [["Triage", 7], ["Registration", 5], ["Physician", 20], ["Xray", 14], ["Lab", 11], ["Physician", 7], ["Observation", 27]],
+  "P6": [["Registration", 3], ["Triage", 3], ["Xray", 15], ["Lab", 11], ["Physician", 18], ["Discharge", 3]],
+  "P7": [["Triage", 6], ["Physician", 11], ["Lab", 10], ["Xray", 13], ["Physician", 7], ["Discharge", 6]],
+  "P8": [["Registration", 5], ["Lab", 8], ["Physician", 13], ["Discharge", 4]],
+  "P9": [["Registration", 7], ["Xray", 10], ["Physician", 13], ["Discharge", 4]],
+  "P10": [["Registration", 7], ["Triage", 4], ["Xray", 11], ["Physician", 20], ["Discharge", 3]],
+  "P11": [["Registration", 3], ["Triage", 5], ["Xray", 15], ["Lab", 8], ["Physician", 9], ["Observation", 30]],
+  "P12": [["Triage", 6], ["Physician", 18], ["Lab", 14], ["Physician", 8], ["Discharge", 3]],
+  "P13": [["Registration", 3], ["Triage", 6], ["Lab", 8], ["Xray", 12], ["Physician", 20], ["Discharge", 6]],
+  "P14": [["Triage", 6], ["Registration", 5], ["Xray", 13], ["Lab", 8], ["Physician", 19], ["Discharge", 5]],
+  "P15": [["Registration", 5], ["Triage", 3], ["Physician", 13], ["Xray", 14], ["Lab", 8], ["Physician", 5], ["Discharge", 6]]
+}

@@ -1,0 +1,10 @@
+{
+  "P1": [["Triage", 5], ["Registration", 4], ["Physician", 15], ["Discharge", 5]],
+  "P2": [["Triage", 6], ["Lab", 10], ["Physician", 12], ["Discharge", 4]],
+  "P3": [["Registration", 3], ["Xray", 15], ["Physician", 20], ["Observation", 30]],
+  "P4": [["Triage", 4], ["Physician", 10], ["Lab", 8], ["Physician", 6], ["Discharge", 3]],
+  "P5": [["Triage", 7], ["Registration", 5], ["Xray", 12], ["Observation", 20]],
+  "P6": [["Registration", 4], ["Triage", 5], ["Lab", 15], ["Physician", 18], ["Observation", 25]],
+  "P7": [["Triage", 3], ["Physician", 8], ["Discharge", 4]],
+  "P8": [["Triage", 5], ["Xray", 10], ["Lab", 9], ["Physician", 14], ["Discharge", 6]]
+}

@@ -1,0 +1,5 @@
+{
+  "P1": [["Triage", 5], ["Lab", 12], ["Physician", 15], ["Discharge", 5]],
+  "P2": [["Registration", 4], ["Xray", 10], ["Physician", 20], ["Observation", 30]],
+  "P3": [["Triage", 6], ["Physician", 18], ["Lab", 8], ["Discharge", 4]]
+}
