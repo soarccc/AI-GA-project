@@ -3,8 +3,8 @@ ENCS3340 Project 1 - Emergency Department scheduling with a genetic algorithm
 
 Each partner only edits the functions in their own sections.
 
-    SECTION 0  shared   : the three test instances + GA parameters
-    SECTION 1  PARTNER A: lower bound
+    SECTION 0  shared   : instance file names + GA parameters
+    SECTION 1  PARTNER A: input + lower bound
     SECTION 2  PARTNER A: decoder + validity check
     SECTION 3  PARTNER A: output (station schedules, Gantt chart)
     SECTION 4  PARTNER B: GA operators
@@ -26,7 +26,9 @@ How the data looks (used everywhere):
                  e.g. ("P2", 0, "Registration", 0, 4)     op_number starts at 0
 
 Run:  python ed_ga.py      then choose from the menu
+      (instance: A, B, C, or a JSON file such as instances/A.json)
 """
+import json
 import random
 
 import matplotlib.pyplot as plt
@@ -34,42 +36,9 @@ import matplotlib.pyplot as plt
 # =============================================================================
 # SECTION 0 - SHARED
 # =============================================================================
-INSTANCE_A = {
-    "P1": [("Triage", 5), ("Lab", 12), ("Physician", 15), ("Discharge", 5)],
-    "P2": [("Registration", 4), ("Xray", 10), ("Physician", 20), ("Observation", 30)],
-    "P3": [("Triage", 6), ("Physician", 18), ("Lab", 8), ("Discharge", 4)],
-}
-
-INSTANCE_B = {
-    "P1": [("Triage", 5), ("Registration", 4), ("Physician", 15), ("Discharge", 5)],
-    "P2": [("Triage", 6), ("Lab", 10), ("Physician", 12), ("Discharge", 4)],
-    "P3": [("Registration", 3), ("Xray", 15), ("Physician", 20), ("Observation", 30)],
-    "P4": [("Triage", 4), ("Physician", 10), ("Lab", 8), ("Physician", 6), ("Discharge", 3)],
-    "P5": [("Triage", 7), ("Registration", 5), ("Xray", 12), ("Observation", 20)],
-    "P6": [("Registration", 4), ("Triage", 5), ("Lab", 15), ("Physician", 18), ("Observation", 25)],
-    "P7": [("Triage", 3), ("Physician", 8), ("Discharge", 4)],
-    "P8": [("Triage", 5), ("Xray", 10), ("Lab", 9), ("Physician", 14), ("Discharge", 6)],
-}
-
-INSTANCE_C = {
-    "P1": [("Triage", 5), ("Registration", 4), ("Lab", 16), ("Physician", 20), ("Discharge", 5)],
-    "P2": [("Triage", 5), ("Registration", 5), ("Physician", 13), ("Discharge", 3)],
-    "P3": [("Triage", 5), ("Registration", 5), ("Physician", 11), ("Lab", 8), ("Physician", 5), ("Observation", 26)],
-    "P4": [("Triage", 6), ("Registration", 4), ("Physician", 14), ("Xray", 13), ("Lab", 10), ("Physician", 8), ("Discharge", 3)],
-    "P5": [("Triage", 7), ("Registration", 5), ("Physician", 20), ("Xray", 14), ("Lab", 11), ("Physician", 7), ("Observation", 27)],
-    "P6": [("Registration", 3), ("Triage", 3), ("Xray", 15), ("Lab", 11), ("Physician", 18), ("Discharge", 3)],
-    "P7": [("Triage", 6), ("Physician", 11), ("Lab", 10), ("Xray", 13), ("Physician", 7), ("Discharge", 6)],
-    "P8": [("Registration", 5), ("Lab", 8), ("Physician", 13), ("Discharge", 4)],
-    "P9": [("Registration", 7), ("Xray", 10), ("Physician", 13), ("Discharge", 4)],
-    "P10": [("Registration", 7), ("Triage", 4), ("Xray", 11), ("Physician", 20), ("Discharge", 3)],
-    "P11": [("Registration", 3), ("Triage", 5), ("Xray", 15), ("Lab", 8), ("Physician", 9), ("Observation", 30)],
-    "P12": [("Triage", 6), ("Physician", 18), ("Lab", 14), ("Physician", 8), ("Discharge", 3)],
-    "P13": [("Registration", 3), ("Triage", 6), ("Lab", 8), ("Xray", 12), ("Physician", 20), ("Discharge", 6)],
-    "P14": [("Triage", 6), ("Registration", 5), ("Xray", 13), ("Lab", 8), ("Physician", 19), ("Discharge", 5)],
-    "P15": [("Registration", 5), ("Triage", 3), ("Physician", 13), ("Xray", 14), ("Lab", 8), ("Physician", 5), ("Discharge", 6)],
-}
-
-INSTANCES = {"A": INSTANCE_A, "B": INSTANCE_B, "C": INSTANCE_C}
+# The three test instances (Appendix A) are in JSON files next to this program.
+# Typing A, B or C in the menu loads the matching file.
+INSTANCE_FILES = {"A": "instances/A.json", "B": "instances/B.json", "C": "instances/C.json"}
 
 # GA parameters (change these to compare settings)
 POP_SIZE = 50
@@ -82,15 +51,64 @@ MUTATION_TYPE = "swap"      # "swap" or "insert"
 
 
 # =============================================================================
-# SECTION 1 - PARTNER A: lower bound
+# SECTION 1 - PARTNER A: input + lower bound
 # =============================================================================
+def read_instance(filename):
+    """Read a JSON file: {"P1": [["Triage", 5], ["Lab", 12], ...], "P2": [...], ...}"""
+    f = open(filename)
+    data = json.load(f)          # gives a dict: patient -> list of [station, time]
+    f.close()
+
+    instance = {}
+    for patient in data:
+        operations = []
+        for station, time in data[patient]:
+            operations.append((station, time))    # [station, time] -> (station, time)
+        instance[patient] = operations
+    return instance
+
+
+def get_stations(instance):
+    """All stations used by the instance, each once (taken from the operations)."""
+    stations = []
+    for patient in instance:
+        for station, time in instance[patient]:
+            if station not in stations:
+                stations.append(station)
+    return stations
+
+
 def lower_bound(instance):
     """
     LB = max(longest patient total time, busiest station total time).
     Count every visit (a second Physician visit adds to the Physician's total).
     Expected: A = 64, B = 103, C = 272.
     """
-    pass
+    longest_patient = 0
+    station_total = {}
+
+    for patient in instance:
+        # Start a new total for each patient.
+        patient_total = 0
+
+        for station, duration in instance[patient]:
+            patient_total += duration
+
+            # Keep adding to the same station, even on a second visit.
+            if station not in station_total:
+                station_total[station] = 0
+
+            station_total[station] += duration
+
+        if patient_total > longest_patient:
+            longest_patient = patient_total
+
+    busiest_station = 0
+    for station in station_total:
+        if station_total[station] > busiest_station:
+            busiest_station = station_total[station]
+
+    return max(longest_patient, busiest_station)
 
 
 # =============================================================================
@@ -113,12 +131,49 @@ def decode(chromosome, instance):
 
     Check: ["P2","P1","P3"] * 4 on instance A must give makespan 79.
     """
-    pass
+    next_op = {}        # Which operation comes next for each patient?
+    patient_ready = {}  # When can each patient start again?
+    station_free = {}   # When can each station serve another patient?
+    schedule = []
+
+    # Everyone starts at operation 0 and is ready at minute 0.
+    for patient in instance:
+        next_op[patient] = 0
+        patient_ready[patient] = 0
+
+    for patient in chromosome:
+        # Find this patient's next station and service time.
+        op_number = next_op[patient]
+        station, duration = instance[patient][op_number]
+
+        if station not in station_free:
+            station_free[station] = 0
+
+        # Wait until both the patient and the station are free.
+        start = max(patient_ready[patient], station_free[station])
+        end = start + duration
+
+        operation = (patient, op_number, station, start, end)
+        schedule.append(operation)
+
+        # The patient and station are both busy until this operation ends.
+        patient_ready[patient] = end
+        station_free[station] = end
+        next_op[patient] += 1
+
+    return schedule
 
 
 def makespan(schedule):
     """The largest end time in the schedule."""
-    pass
+    # The last row might finish before an earlier row.
+    latest_end = 0
+
+    for patient, op_number, station, start, end in schedule:
+        if end > latest_end:
+            latest_end = end
+
+    return latest_end
 
 
 def check_valid(schedule, instance):
@@ -129,7 +184,97 @@ def check_valid(schedule, instance):
       3. each patient's operation k starts at or after operation k-1 ends
       4. no two operations on the same station overlap
     """
-    pass
+    errors = []
+    patient_times = {}
+    station_visits = {}
+
+    for patient in instance:
+        patient_times[patient] = {}
+
+    # Step 1. Check each operation against the original patient route.
+    for row in schedule:
+        if not isinstance(row, (list, tuple)) or len(row) != 5:
+            errors.append(f"Malformed operation: {row}")
+            continue
+
+        patient, op_number, station, start, end = row
+
+        # Skip rows we cannot look up safely.
+        if not isinstance(patient, str) or patient not in instance:
+            errors.append(f"Unknown patient: {patient}")
+            continue
+
+        route = instance[patient]
+        if type(op_number) != int or op_number < 0 or op_number >= len(route):
+            errors.append(f"{patient}: invalid operation number {op_number}")
+            continue
+
+        label = f"{patient} op {op_number}"
+        correct_station, duration = route[op_number]
+
+        if station != correct_station:
+            errors.append(f"{label}: expected station {correct_station}, got {station}")
+
+        if type(start) not in (int, float) or type(end) not in (int, float):
+            errors.append(f"{label}: invalid times {start}, {end}")
+            continue
+
+        if start < 0:
+            errors.append(f"{label}: negative start {start}")
+
+        actual_duration = end - start
+        if actual_duration != duration:
+            errors.append(f"{label}: expected duration {duration}, got {actual_duration}")
+
+        # Save the times by operation number so we can check the route later.
+        if op_number in patient_times[patient]:
+            errors.append(f"Duplicate {label}")
+        else:
+            patient_times[patient][op_number] = (start, end)
+
+        # Put each station's visits together so we can check for overlaps.
+        if not isinstance(station, str):
+            continue
+
+        if station not in station_visits:
+            station_visits[station] = []
+
+        station_visits[station].append((start, end, label))
+
+    # Step 2. Read each patient's operations in order: 0, 1, 2, ...
+    for patient in instance:
+        previous_end = 0
+        number_of_operations = len(instance[patient])
+
+        for op_number in range(number_of_operations):
+            if op_number not in patient_times[patient]:
+                errors.append(f"Missing {patient} op {op_number}")
+                continue
+
+            start, end = patient_times[patient][op_number]
+
+            if op_number > 0 and start < previous_end:
+                errors.append(f"{patient} op {op_number}: out of order, ready at {previous_end}")
+
+            previous_end = max(previous_end, end)
+
+    # Step 3. Check one station at a time.
+    for station in station_visits:
+        visits = station_visits[station]
+        visits.sort()  # Start time is first in each tuple.
+        busy_until = 0
+        current_operation = ""
+
+        for start, end, label in visits:
+            # Starting exactly when the previous visit ends is allowed.
+            if current_operation != "" and start < busy_until:
+                errors.append(f"{station}: {label} overlaps {current_operation} at {start}")
+
+            if current_operation == "" or end > busy_until:
+                busy_until = end
+                current_operation = label
+
+    return errors
 
 
 # =============================================================================
@@ -137,12 +282,95 @@ def check_valid(schedule, instance):
 # =============================================================================
 def print_schedule(schedule):
     """For each station: its operations sorted by start time (patient, start, end). Then the makespan."""
-    pass
+    station_visits = {}
+
+    for patient, op_number, station, start, end in schedule:
+        if station not in station_visits:
+            station_visits[station] = []
+
+        station_visits[station].append((start, end, patient))
+
+    print("Station schedules (minutes)")
+
+    for station in station_visits:
+        print()
+        print(station)
+
+        visits = station_visits[station]
+        visits.sort()
+
+        for start, end, patient in visits:
+            print("  ", patient, "from", start, "to", end)
+
+    print()
+    print("Makespan:", makespan(schedule), "minutes")
 
 
 def plot_gantt(schedule, title, filename):
     """One row per station, one colour per patient, label on each bar (plt.barh). Save to filename."""
-    pass
+    patients = []
+    stations = []
+
+    # Collect each name only once.
+    for patient, op_number, station, start, end in schedule:
+        if patient not in patients:
+            patients.append(patient)
+
+        if station not in stations:
+            stations.append(station)
+
+    # Use the same patient order even when the chromosome changes.
+    patients.sort()
+    patients.sort(key=len)  # Put P2 before P10.
+
+    height = max(5, len(stations) + 1)
+    plt.figure(figsize=(14, height))
+    total_time = makespan(schedule)
+
+    # Draw all the bars for one patient using the same color.
+    palette = plt.get_cmap("tab20")
+    if len(patients) > 20:
+        palette = plt.get_cmap("hsv")
+
+    for i in range(len(patients)):
+        patient = patients[i]
+        color = palette(i / len(patients))
+        first_bar = True
+
+        for row in schedule:
+            patient_id, op_number, station, start, end = row
+            if patient_id != patient:
+                continue
+
+            duration = end - start
+
+            # Only the first bar needs a name in the legend.
+            if first_bar:
+                plt.barh(station, duration, left=start, color=color,
+                         edgecolor="white", label=patient)
+                first_bar = False
+            else:
+                plt.barh(station, duration, left=start, color=color,
+                         edgecolor="white")
+
+            # Skip labels on bars narrower than 4% of the timeline.
+            if duration >= 0.04 * total_time:
+                middle = start + duration / 2
+                plt.text(middle, station, patient, ha="center", va="center",
+                         fontsize=9, backgroundcolor="white")
+
+    plt.title(f"{title} - Makespan {total_time} minutes")
+    plt.xlabel("Time (minutes)")
+    plt.ylabel("Station")
+    plt.grid(axis="x", alpha=0.3)
+
+    if patients:
+        plt.legend(title="Patient", loc="center left", bbox_to_anchor=(1, 0.5))
+
+    plt.tight_layout()
+    plt.savefig(filename, dpi=300)
+    plt.close()
+    print("Saved", filename)
 
 
 # =============================================================================
@@ -202,7 +430,7 @@ def pox_crossover(parent1, parent2, patients):
     Return child1, child2
     """
     if len(patients) < 2:
-        return parent1, parent2
+        return parent1.copy(), parent2.copy()
 
     # 1. random group S: at least 1 patient, at most all but one
     size = random.randint(1, len(patients) - 1)
@@ -218,7 +446,7 @@ def make_pox_child(keep_parent, fill_parent, S):    #Helper Function
     fillers = []
     for gene in fill_parent:
         if gene not in S:
-            fillers.append(S)
+            fillers.append(gene)
     
     child = []
     next_filler = 0
@@ -360,7 +588,7 @@ def run_five_seeds(instance, seeds):
     print("Seed    Makespan")
     for seed in seeds:
         result = run_ga(instance, seed)
-        makespan.append(result[1])
+        makespans.append(result[1])
         print(seed, "    ", result[1])
 
         if best_result is None or result[1] < best_result[1]:
@@ -401,13 +629,15 @@ def plot_convergence(best_history, average_history, lb, title, filename):
 # SECTION 7 - SHARED: self-test + menu
 # =============================================================================
 def self_test():
-    """Expected values from the draw.io examples."""
-    A = INSTANCE_A
+    """Expected values from the draw.io examples (uses the original A, B and C files)."""
+    A = read_instance(INSTANCE_FILES["A"])
+    B = read_instance(INSTANCE_FILES["B"])
+    C = read_instance(INSTANCE_FILES["C"])
     page1 = ["P2", "P1", "P3"] * 4
 
-    assert lower_bound(INSTANCE_A) == 64
-    assert lower_bound(INSTANCE_B) == 103
-    assert lower_bound(INSTANCE_C) == 272
+    assert lower_bound(A) == 64
+    assert lower_bound(B) == 103
+    assert lower_bound(C) == 272
     assert makespan(decode(page1, A)) == 79
 
     parent_b = ["P3", "P2", "P1", "P1", "P2", "P3", "P2", "P1", "P3", "P1", "P2", "P3"]
@@ -423,7 +653,7 @@ def self_test():
     s[7] = (p, k, station, 30, 45)
     assert len(check_valid(s, A)) > 0
 
-    for instance in [INSTANCE_A, INSTANCE_B, INSTANCE_C]:
+    for instance in [A, B, C]:
         for i in range(100):
             x = random_chromosome(instance)
             y = random_chromosome(instance)
@@ -438,15 +668,75 @@ def self_test():
     print("All self-tests passed.")
 
 
+def choose_instance():
+    """Ask for A, B, C or the name of a JSON file. Returns (name, instance)."""
+    answer = input("Instance (A, B, C or a JSON file name): ").strip()
+    if answer.upper() in INSTANCE_FILES:
+        return answer.upper(), read_instance(INSTANCE_FILES[answer.upper()])
+    name = answer.replace("\\", "/").split("/")[-1].replace(".json", "")   # "instances/C.json" -> "C"
+    return name, read_instance(answer)
+
+
+def show_result(name, instance, best_chromosome, best_history, average_history, label):
+    """Print the schedule, LB, gap and validity, then save the Gantt chart and convergence plot."""
+    schedule = decode(best_chromosome, instance)
+    lb = lower_bound(instance)
+    best = makespan(schedule)
+
+    print()
+    print_schedule(schedule)
+    print("Lower bound:", lb)
+    print("Gap to LB:  ", round((best - lb) / lb * 100, 1), "%")
+
+    errors = check_valid(schedule, instance)
+    if errors == []:
+        print("Schedule is VALID")
+    else:
+        print("Schedule is NOT valid:")
+        for error in errors:
+            print("  ", error)
+
+    plot_gantt(schedule, "Instance " + name + " (" + label + ")", "gantt_" + name + ".png")
+    plot_convergence(best_history, average_history, lb,
+                     "Instance " + name + " (" + label + ")", "convergence_" + name + ".png")
+
+
 def main():
     """
     Menu with input():
-        1. run the GA once   -> ask instance (A/B/C) and seed
-                                run_ga, decode the best, print_schedule, makespan, LB, gap
-                                check_valid -> print "VALID" or each problem
-                                plot_gantt + plot_convergence
-        2. run 5 seeds       -> ask instance, run_five_seeds([1, 2, 3, 4, 5])
+        1. run the GA once   -> ask instance and seed, show the schedule, LB, gap, validity, plots
+        2. run 5 seeds       -> ask instance, run_five_seeds([1, 2, 3, 4, 5]), plots for the best run
         3. self-test         -> self_test()
+        4. quit
     """
-    
+    while True:
+        print()
+        print("1. Run the GA once")
+        print("2. Run 5 seeds (1-5)")
+        print("3. Self-test")
+        print("4. Quit")
+        choice = input("Choose: ").strip()
+
+        if choice == "1":
+            name, instance = choose_instance()
+            seed = int(input("Seed: "))
+            best_chromosome, best_makespan, best_history, average_history = run_ga(instance, seed)
+            show_result(name, instance, best_chromosome, best_history, average_history,
+                        "seed " + str(seed))
+
+        elif choice == "2":
+            name, instance = choose_instance()
+            best = run_five_seeds(instance, [1, 2, 3, 4, 5])
+            show_result(name, instance, best[0], best[2], best[3], "best of 5 seeds")
+
+        elif choice == "3":
+            self_test()
+
+        elif choice == "4":
+            break
+
+        else:
+            print("Please choose 1, 2, 3 or 4.")
+
+
 main()
